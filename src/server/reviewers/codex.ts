@@ -101,6 +101,9 @@ export class CodexEngine implements Engine {
     writeFileSync(schemaFile, JSON.stringify(job.schema));
     // A review of the description runs read-only in an empty directory: it has nothing to read but the prompt.
     const sandbox = settings.runTests ? ['-s', 'workspace-write', ...workspaceWrite(false)] : ['-s', 'read-only'];
+    // Nobody is there to approve a command. Codex 0.177 no longer forces this in exec: on an
+    // untrusted checkout it asks for every command, and exec rejects each request.
+    sandbox.push('-c', 'approval_policy="never"');
     // --json prints what Codex does as it goes; the answer still goes to the -o file.
     const args = ['exec', '--ephemeral', '--skip-git-repo-check', ...sandbox, ...untrusted(checkout), ...marked(job.env), '-C', checkout, '--color', 'never', '--json', '--output-schema', schemaFile, '-o', outFile];
     if (settings.model) args.push('-m', settings.model);

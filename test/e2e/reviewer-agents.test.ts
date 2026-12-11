@@ -78,6 +78,8 @@ test('codex-review reviews when the author waits, within the limits in settings'
       'sandbox_workspace_write.exclude_tmpdir_env_var=false',
     ];
     const untrusted = ['-c', `projects={${JSON.stringify(checkout)}={trust_level="untrusted"}}`];
+    // Nobody approves its commands, or exec rejects every one.
+    const neverAsk = ['-c', 'approval_policy="never"'];
     // The review's mark for what it leaves running (reap.ts), whatever the user's shell_environment_policy.
     const mark = call.args.find((a: string) => a.startsWith('shell_environment_policy.set.'));
     assert.match(mark, /^shell_environment_policy\.set\.GALLEY_REVIEW_MARK="[0-9a-f-]{36}"$/);
@@ -106,7 +108,7 @@ test('codex-review reviews when the author waits, within the limits in settings'
         runtimeDirMode: 0o700,
       },
     ]);
-    assert.deepEqual(call.args.slice(call.args.indexOf('-s'), call.args.indexOf('-C')), ['-s', 'workspace-write', ...workspaceWrite(false), ...untrusted, ...marked]);
+    assert.deepEqual(call.args.slice(call.args.indexOf('-s'), call.args.indexOf('-C')), ['-s', 'workspace-write', ...workspaceWrite(false), ...neverAsk, ...untrusted, ...marked]);
     assert.equal(call.tmpdir, join(dirname(checkout), 'tmp'));
     assert.equal(call.npmCache, join(call.tmpdir, 'npm'));
     assert.match(call.prompt, /galley installed the dependencies with `pnpm install --frozen-lockfile --ignore-scripts --ignore-pnpmfile [^`]*`, which runs no install scripts/);
@@ -162,6 +164,7 @@ test('codex-review reviews when the author waits, within the limits in settings'
     assert.deepEqual(readOnly.args.slice(readOnly.args.indexOf('-s'), readOnly.args.indexOf('-C')), [
       '-s',
       'read-only',
+      ...neverAsk,
       '-c',
       `projects={${JSON.stringify(readOnly.args[readOnly.args.indexOf('-C') + 1])}={trust_level="untrusted"}}`,
       '-c',
