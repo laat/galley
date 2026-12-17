@@ -445,11 +445,10 @@ describe('the base branch is fetched when a page opens, at most once a minute pe
 });
 
 test('publishing fetches its base also while a fetch of the other base branches runs', async (t) => {
-  const { fullName, api, path, g, send } = await scratchRepo('releases');
+  const { api, path, g, send } = await scratchRepo('releases');
   g('push', '-q', 'origin', 'main:release');
   g('update-ref', 'refs/remotes/origin/release', 'main');
-  // galley has it already, as staging onto it waits for the fetch held up below.
-  await server.service.fetchBases(server.service.repo('acme', 'releases'), { base: 'release' });
+  const row = server.service.repo('acme', 'releases');
   const merge = otherClone(join(dir, 'releases.git'), 'releases-other');
   const stage = async (branch: string, base: string, file: string) => {
     g('checkout', '-q', '-b', branch, `origin/${base}`);
@@ -465,6 +464,9 @@ test('publishing fetches its base also while a fetch of the other base branches 
     assert.equal(res.status, 201);
     return (await res.json()).number as number;
   };
+  // Staged before fetching is held up, since staging fetches its base and waits for a fetch under way.
+  await stage('on-main', 'main', 'b.js');
+  const onRelease = await stage('on-release', 'release', 'a.js');
   // Fetching main is held up, as a slow network would, until released.
   let release!: () => void;
   const held = new Promise<void>((resolve) => (release = resolve));
@@ -474,11 +476,8 @@ test('publishing fetches its base also while a fetch of the other base branches 
     return fetchBranch.apply(this, args);
   });
   try {
-    const onMain = await stage('on-main', 'main', 'b.js');
-    // Opening its page starts fetching main, the only base so far.
-    await fetch(`${server.url}/${fullName}/pull/${onMain}`);
-    // A pull request into release is staged, and release moves on GitHub to a commit it conflicts with.
-    const onRelease = await stage('on-release', 'release', 'a.js');
+    void server.service.fetchBases(row, { base: 'main' });
+    // Release moves on GitHub to a commit the pull request into it conflicts with.
     merge('a.js', 'export const a = 2;\n', 'release');
     const publishing = fetch(`${server.url}${api}/${onRelease}/publish`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ sign: false }) });
     await new Promise((r) => setTimeout(r, 300));
@@ -563,10 +562,10 @@ test('a page whose base is a branch staged here asks GitHub for it once a minute
   const onStack = await stage('on-stack', 'stack', 'stack');
   await onStack();
   await server.service.fetchBases(row);
-  // Its page again: GitHub was asked a moment ago.
+  // Its page again: GitHub was asked a moment ago, by staging and by the first round after it.
   await onStack();
   await server.service.fetchBases(row);
-  assert.deepEqual(asked, ['stack']);
+  assert.deepEqual(asked, ['stack', 'stack']);
   const onMain = await stage('on-main', 'main', 'origin/main');
   const merged = merge('m.js', 'export {};\n');
   await onMain();

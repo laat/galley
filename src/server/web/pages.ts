@@ -1414,7 +1414,7 @@ function sidebar(p: PullPage): Safe {
   <div class="sidebar-item"><h3 class="sidebar-heading">Revisions</h3>
     <ol class="sidebar-list revision-list">${revisions.map((r, i) => {
       const prev = revisions[i - 1];
-      return html`<li><a href="${p.htmlBase}/files${prev ? `?range=${prev.head_sha}..${r.head_sha}` : ''}" title="${prev ? 'Changes in this revision' : 'Files at the first revision'}"><code>${shortSha(r.head_sha)}</code></a> ${r.forced ? html`<span class="Label Label--small">force-push</span>` : ''} <span class="color-fg-muted">${relTime(r.created_at)}</span> <a class="revision-browse link-muted" href="${browseUrl(`/${repo.owner}/${repo.name}`, 'tree', r.head_sha, '')}" title="Browse the repository at this revision" aria-label="Browse files at ${shortSha(r.head_sha)}">${icon('code')}</a></li>`;
+      return html`<li><a href="${p.htmlBase}/files${prev ? `?range=${prev.head_sha}..${r.head_sha}` : ''}" title="${prev ? 'Changes in this revision' : 'Files at the first revision'}"><code>${shortSha(r.head_sha)}</code></a> ${r.forced ? html`<span class="Label Label--small">force-push</span>` : ''}${prev && prev.head_sha === r.head_sha ? html`<span class="Label Label--small" title="The same head against a new merge base: the base branch moved, or was changed">base moved</span>` : ''} <span class="color-fg-muted">${relTime(r.created_at)}</span> <a class="revision-browse link-muted" href="${browseUrl(`/${repo.owner}/${repo.name}`, 'tree', r.head_sha, '')}" title="Browse the repository at this revision" aria-label="Browse files at ${shortSha(r.head_sha)}">${icon('code')}</a></li>`;
     })}</ol>
   </div>
   <div class="sidebar-item"><h3 class="sidebar-heading">Repository</h3>
@@ -2005,7 +2005,7 @@ export async function filesPage(p: PullPage, query: { commit?: string; range?: s
       ${revisions.length > 1 ? html`<div class="dropdown-divider"></div><div class="dropdown-header">Revisions (pushes)</div>` : ''}
       ${revisions.slice(1).map((r, i) => {
         const prev = revisions[i];
-        return html`<a class="dropdown-item" href="${p.htmlBase}/files?range=${prev.head_sha}..${r.head_sha}">Revision ${r.seq}${r.forced ? ' (force-push)' : ''}<span class="dropdown-item-desc"><code>${shortSha(prev.head_sha)}..${shortSha(r.head_sha)}</code> · ${relTime(r.created_at)}</span></a>`;
+        return html`<a class="dropdown-item" href="${p.htmlBase}/files?range=${prev.head_sha}..${r.head_sha}">Revision ${r.seq}${r.forced ? ' (force-push)' : ''}${prev.head_sha === r.head_sha ? ' (base moved)' : ''}<span class="dropdown-item-desc"><code>${shortSha(prev.head_sha)}..${shortSha(r.head_sha)}</code> · ${relTime(r.created_at)}</span></a>`;
       })}
       <div class="dropdown-divider"></div><div class="dropdown-header">Commits</div>
       ${p.commits.map((c) => html`<a class="dropdown-item${query.commit && head === c.sha ? ' selected' : ''}" href="${p.htmlBase}/files?commit=${c.sha}">${c.message.split('\n')[0]}<span class="dropdown-item-desc"><code>${shortSha(c.sha)}</code> · ${c.authorName}</span></a>`)}

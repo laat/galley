@@ -1550,11 +1550,13 @@ export class Service {
   }
 
   /**
-   * The tip of a branch a pull request is to have as its base (baseTip). galley's clone starts with
-   * GitHub's default branch alone: it fetches another from GitHub first, when GitHub has it.
+   * The tip of a branch a pull request is to have as its base (baseTip), fetched from GitHub first.
+   * galley fetches base branches only for repositories with open pull requests, so the clone's may
+   * be far behind: a merge base taken from it would put others' merged work in the first revision's
+   * diff, and the next fetch would record a revision with the same head (doSync).
    */
   private async newBaseTip(repo: RepoRow, branch: string): Promise<string | null> {
-    if (!(await this.baseTip(repo, branch)).sha) await this.fetchBases(repo, { base: branch });
+    await this.fetchBases(repo, { base: branch });
     return (await this.baseTip(repo, branch)).sha;
   }
 
