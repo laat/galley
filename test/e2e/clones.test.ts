@@ -224,7 +224,7 @@ test('galley fetches base branches from GitHub into its clone, and checks the he
   assert.equal(server.service.fetchError(row, 'feature/on-develop'), null);
 });
 
-test('the timeline lists the author’s commits, not those of a base galley fetched after staging, nor of one merged in, also once the base took in the branch', async () => {
+test('the timeline lists the author’s commits, not those of a base galley had not fetched before staging, nor of one merged in, also once the base took in the branch', async () => {
   const { url, row, clone } = await widgets();
   /** Each "added N commits" on the page, with the headlines it lists. */
   const pushes = async (number: number) => {
@@ -261,8 +261,10 @@ test('the timeline lists the author’s commits, not those of a base galley fetc
   assert.equal(created.status, 201, JSON.stringify(created.json));
   const { number, id } = created.json;
   const pull = server.service.db.get<PullRow>('SELECT * FROM pulls WHERE id = ?', id)!;
-  assert.equal(server.service.revisions(pull)[0].base_sha, git('rev-parse', 'main~1'));
+  // Staging fetched main first: no revision follows with the same head once galley fetches main again.
+  assert.equal(server.service.revisions(pull)[0].base_sha, git('rev-parse', 'main'));
   await fetchMain(id);
+  assert.deepEqual(server.service.revisions(pull).map((r) => r.head_sha), [pull.head_sha]);
   assert.deepEqual(await pushes(number), [['1 commit', 'Add mine.js']]);
 
   // Main merged into the branch: the merge commit, not main's.
@@ -280,6 +282,12 @@ test('the timeline lists the author’s commits, not those of a base galley fetc
   await fetchMain(id);
   assert.equal(server.service.db.get<PullRow>('SELECT * FROM pulls WHERE id = ?', id)!.base_sha, git('rev-parse', 'feature/off-new-main'));
   assert.deepEqual(await pushes(number), [['1 commit', 'Add mine.js'], ['1 commit', 'Merge main']]);
+  // A revision with the same head says the base moved, in the sidebar and in the files page's menu:
+  // galley fetching the main merged in (3), and main taking in the branch (4).
+  const page = await (await fetch(`${server.url}/acme/widgets/pull/${number}`)).text();
+  assert.equal(page.match(/<span class="Label Label--small" title="[^"]*">base moved<\/span>/g)?.length, 2);
+  const files = await (await fetch(`${server.url}/acme/widgets/pull/${number}/files`)).text();
+  assert.deepEqual([...files.matchAll(/Revision (\d+) \(base moved\)/g)].map((m) => m[1]), ['3', '4']);
 });
 
 test('commits GitHub did not merge are found in galley’s clone', async () => {
